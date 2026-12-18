@@ -172,20 +172,6 @@ function saveWaypoints(routeObjects) {
   }
 }
 
-function initMobile25D(container, hintEl) {
-  // Mobile stage & pins are already rendered in pure HTML/CSS; just add subtle touch parallax
-  hintEl?.classList.add('is-hidden');
-  const stage = container.querySelector('.mobile-stage');
-  if (stage) {
-    stage.addEventListener('touchmove', (e) => {
-      if (!e.touches[0]) return;
-      const tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
-      const ty = ((e.touches[0].clientY / window.innerHeight) - 0.5) * -10;
-      stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
-    }, { passive: true });
-  }
-}
-
 async function initElCapScene() {
   const container = document.getElementById('scene-container');
   const pinsContainer = document.getElementById('route-pins');
@@ -193,12 +179,6 @@ async function initElCapScene() {
   const hintTextEl = document.getElementById('hint-text');
   if (!container || !pinsContainer) return;
 
-  if (IS_MOBILE) {
-    initMobile25D(container, hintEl);
-    return;
-  }
-
-  // Only load Three.js on desktop so mobile has zero WebGL/CDN overhead
   const [THREE, { GLTFLoader }] = await Promise.all([
     import('three'),
     import('three/addons/loaders/GLTFLoader.js'),
@@ -211,16 +191,16 @@ async function initElCapScene() {
   const camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 52 : 40, aspect, 0.1, 150);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: !IS_MOBILE,
     alpha: true,
-    powerPreference: 'high-performance',
+    powerPreference: IS_MOBILE ? 'default' : 'high-performance',
     preserveDrawingBuffer: IS_EDIT_MODE,
   });
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMapping = IS_MOBILE ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = IS_MOBILE ? 1.0 : 1.28;
   container.appendChild(renderer.domElement);
 
   // Sunny Yosemite Valley Lighting (complements baked photogrammetry texture)
@@ -602,9 +582,9 @@ async function initElCapScene() {
     });
   }
 
-  // Load mobile 1K model (2.38 MB) on mobile, 4K model (8.3 MB) on desktop
+  // Load 1K el_capitan.glb on mobile (2.8 MB) and 4K el_cap.glb on desktop (8.3 MB)
   const gltfLoader = new GLTFLoader();
-  const modelUrl = IS_MOBILE ? 'assets/el_cap_mobile.glb' : 'assets/el_cap.glb';
+  const modelUrl = IS_MOBILE ? 'assets/el_capitan.glb' : 'assets/el_cap.glb';
 
   gltfLoader.load(
     modelUrl,
@@ -636,9 +616,14 @@ async function initElCapScene() {
 
       model.traverse((child) => {
         if (child.isMesh && child.material) {
-          child.material.roughness = Math.min(1, Math.max(0.75, child.material.roughness ?? 0.88));
-          child.material.metalness = 0.02;
-          if (!IS_MOBILE) {
+          if (IS_MOBILE) {
+            // Use lightweight unlit MeshBasicMaterial on mobile to avoid PBR GPU crashes
+            const map = child.material.map || null;
+            child.material.dispose();
+            child.material = new THREE.MeshBasicMaterial({ map });
+          } else {
+            child.material.roughness = Math.min(1, Math.max(0.75, child.material.roughness ?? 0.88));
+            child.material.metalness = 0.02;
             child.material.transparent = true;
             // Softly feather the outer perimeter of the 3D tile into the background
             child.material.onBeforeCompile = (shader) => {
@@ -674,9 +659,7 @@ async function initElCapScene() {
       });
 
       scene.add(model);
-      if (!IS_MOBILE) {
-        addValleyMist(finalBox, finalSize);
-      }
+      if (!IS_MOBILE) addValleyMist(finalBox, finalSize);
       buildRoutesOnModel(model);
 
       if (IS_EDIT_MODE && hintTextEl) {
