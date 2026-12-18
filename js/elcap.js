@@ -1,6 +1,3 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
 const IS_EDIT_MODE = new URLSearchParams(window.location.search).get('edit') === '1';
 const IS_MOBILE = window.matchMedia('(max-width: 768px)').matches || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
 const STORAGE_KEY = 'rac_elcap_routes_v1';
@@ -181,10 +178,13 @@ function initMobile25D(container, pinsContainer, hintEl) {
 
   const stage = document.createElement('div');
   stage.className = 'mobile-stage';
+  stage.style.position = 'relative';
+  stage.style.width = '100%';
+  stage.style.height = '100%';
 
   const img = document.createElement('img');
   img.className = 'mobile-backdrop';
-  img.src = 'assets/el_cap_mobile.jpg';
+  img.src = 'assets/el_cap_mobile.jpg?v=4';
   img.alt = 'El Capitan, Yosemite Valley';
   img.onerror = () => {
     img.style.display = 'none';
@@ -295,7 +295,7 @@ function initMobile25D(container, pinsContainer, hintEl) {
   window.ConnessScene = window.ElCapScene;
 }
 
-function initElCapScene() {
+async function initElCapScene() {
   const container = document.getElementById('scene-container');
   const pinsContainer = document.getElementById('route-pins');
   const hintEl = document.getElementById('interaction-hint');
@@ -306,6 +306,12 @@ function initElCapScene() {
     initMobile25D(container, pinsContainer, hintEl);
     return;
   }
+
+  // Only load Three.js on desktop so mobile has zero WebGL/CDN overhead
+  const [THREE, { GLTFLoader }] = await Promise.all([
+    import('three'),
+    import('three/addons/loaders/GLTFLoader.js'),
+  ]);
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x182538, 0.012);
