@@ -188,11 +188,46 @@ function initElCapScene() {
   const aspect = window.innerWidth / window.innerHeight;
   const camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 52 : 40, aspect, 0.1, 150);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: !IS_MOBILE,
-    alpha: true,
-    powerPreference: IS_MOBILE ? 'default' : 'high-performance',
-  });
+  let renderer;
+  const rendererConfigs = [
+    {
+      antialias: !IS_MOBILE,
+      alpha: true,
+      powerPreference: IS_MOBILE ? 'default' : 'high-performance',
+    },
+    {
+      antialias: false,
+      alpha: false,
+      powerPreference: 'default',
+    },
+  ];
+
+  for (const cfg of rendererConfigs) {
+    try {
+      renderer = new THREE.WebGLRenderer(cfg);
+      break;
+    } catch {
+      renderer = null;
+    }
+  }
+
+  if (!renderer) {
+    const fallbackCanvas = document.createElement('canvas');
+    const gl = fallbackCanvas.getContext('webgl2') ||
+      fallbackCanvas.getContext('webgl') ||
+      fallbackCanvas.getContext('experimental-webgl');
+    if (gl) {
+      renderer = new THREE.WebGLRenderer({ canvas: fallbackCanvas, context: gl, antialias: false });
+    }
+  }
+
+  if (!renderer) {
+    if (hintTextEl) {
+      hintTextEl.textContent = 'WebGL unavailable on this browser — try closing other tabs or restarting Chrome.';
+    }
+    return;
+  }
+
   renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = IS_MOBILE ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
