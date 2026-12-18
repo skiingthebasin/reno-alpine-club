@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reno Alpine Club — El Capitan</title>
+  <meta name="description" content="Reno Alpine Club — Events, community, trip reports, and Sierra Nevada climbing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-viewport 3D Granite Relief Canvas -->
+  <div id="scene-container" aria-label="Interactive 3D El Capitan granite relief"></div>
+
+  <!-- Atmospheric vignette & subtle grain -->
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Top HUD -->
+  <header class="top-hud">
+    <h1 class="brand-title">Reno Alpine Club</h1>
+  </header>
+
+  <!-- 3D-Projected Route Waypoint Pins (populated/positioned by JS) -->
+  <div id="route-pins" class="route-pins" aria-label="Climbing route links"></div>
+
+  <!-- Subtle Interaction Hint -->
+  <div id="interaction-hint" class="interaction-hint">
+    <span id="hint-text">Loading 3D El Capitan…</span>
+  </div>
+
+  <!-- 3D Model Attribution -->
+  <a
+    class="attribution-link"
+    href="https://sketchfab.com/3d-models/el-capitan-ec8286fe454a4912805fbc2d80e3e739"
+    target="_blank"
+    rel="noopener noreferrer"
+    title="El Capitan 3D model by Mark Burginger on Sketchfab"
+  >
+    3D Model: Mark Burginger ↗
+  </a>
+
+  <!-- Floating Pop-up Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden></div>
+
+  <!-- 1) Floating Card: Next Speaker Event -->
+  <section id="modal-speaker" class="floating-card" role="dialog" aria-modal="true" aria-labelledby="speaker-title" hidden>
+    <div class="card-header">
+      <div class="card-eyebrow">
+        <span class="eyebrow-dot" style="background: #f59e0b;"></span>
+        <span>SALATHÉ WALL · VI 5.9 C2 · NEXT SPEAKER EVENT</span>
+      </div>
+      <button class="close-btn" type="button" aria-label="Close popup">✕</button>
+    </div>
+
+    <div class="card-body">
+      <!-- Event Flyer Display -->
+      <div class="flyer-poster">
+        <img src="assets/flyer_sample.png" alt="Reno Alpine Club Next Speaker Event Flyer" />
+      </div>
+
+      <div class="card-actions">
+        <button class="primary-btn" type="button" data-open-route="email">Get Event Reminders</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2) Floating Card: Venmo Donations -->
+  <section id="modal-venmo" class="floating-card" role="dialog" aria-modal="true" aria-labelledby="venmo-title" hidden>
+    <div class="card-header">
+      <div class="card-eyebrow">
+        <span class="eyebrow-dot" style="background: #38bdf8;"></span>
+        <span>THE NOSE · VI 5.9 C2 · SUPPORT THE CLUB</span>
+      </div>
+      <button class="close-btn" type="button" aria-label="Close popup">✕</button>
+    </div>
+
+    <div class="card-body venmo-body">
+      <h2 id="venmo-title" class="card-title">Place a Little Protection</h2>
+      <p class="card-copy">
+        Support our storytellers and help build the base for future initiatives!
+      </p>
+
+      <!-- Placeholder Stylized QR Code -->
+      <div class="qr-wrapper">
+        <div class="qr-box" aria-label="Venmo QR Code Placeholder">
+          <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="120" height="120" rx="10" fill="#ffffff"/>
+            <!-- Corner finders -->
+            <rect x="10" y="10" width="28" height="28" rx="4" stroke="#0f172a" stroke-width="5"/>
+            <rect x="19" y="19" width="10" height="10" rx="1.5" fill="#0f172a"/>
+            <rect x="82" y="10" width="28" height="28" rx="4" stroke="#0f172a" stroke-width="5"/>
+            <rect x="91" y="19" width="10" height="10" rx="1.5" fill="#0f172a"/>
+            <rect x="10" y="82" width="28" height="28" rx="4" stroke="#0f172a" stroke-width="5"/>
+            <rect x="19" y="91" width="10" height="10" rx="1.5" fill="#0f172a"/>
+            <!-- Data modules (decorative placeholder) -->
+            <rect x="46" y="12" width="7" height="7" fill="#0f172a"/>
+            <rect x="60" y="12" width="7" height="7" fill="#0f172a"/>
+            <rect x="53" y="22" width="7" height="7" fill="#0f172a"/>
+            <rect x="67" y="22" width="7" height="7" fill="#0f172a"/>
+            <rect x="46" y="32" width="14" height="7" fill="#0f172a"/>
+            <rect x="12" y="46" width="7" height="7" fill="#0f172a"/>
+            <rect x="24" y="50" width="12" height="7" fill="#0f172a"/>
+            <rect x="12" y="62" width="14" height="7" fill="#0f172a"/>
+            <rect x="32" y="64" width="7" height="7" fill="#0f172a"/>
+            <rect x="48" y="48" width="24" height="24" rx="5" fill="#0284c7"/>
+            <path d="M55 54l3.5 12h4.2l5.3-12h-3.6l-3.4 8.2L58.7 54H55z" fill="#ffffff"/>
+            <rect x="82" y="46" width="7" height="14" fill="#0f172a"/>
+            <rect x="96" y="46" width="14" height="7" fill="#0f172a"/>
+            <rect x="92" y="60" width="10" height="10" fill="#0f172a"/>
+            <rect x="46" y="82" width="7" height="14" fill="#0f172a"/>
+            <rect x="60" y="82" width="14" height="7" fill="#0f172a"/>
+            <rect x="82" y="82" width="14" height="14" fill="#0f172a"/>
+            <rect x="102" y="82" width="8" height="8" fill="#0f172a"/>
+            <rect x="60" y="98" width="14" height="12" fill="#0f172a"/>
+            <rect x="82" y="102" width="10" height="8" fill="#0f172a"/>
+            <rect x="100" y="96" width="10" height="14" fill="#0f172a"/>
+          </svg>
+        </div>
+        <div class="venmo-handle">
+          <span class="handle-label">VENMO HANDLE (PLACEHOLDER)</span>
+          <code>@RenoAlpineClub</code>
+        </div>
+      </div>
+
+      <p class="placeholder-note">Replace with your official Venmo QR image &amp; deep link when ready.</p>
+    </div>
+  </section>
+
+  <!-- 3) Floating Card: Email Signup -->
+  <section id="modal-email" class="floating-card" role="dialog" aria-modal="true" aria-labelledby="email-title" hidden>
+    <div class="card-header">
+      <div class="card-eyebrow">
+        <span class="eyebrow-dot" style="background: #34d399;"></span>
+        <span>LURKING FEAR · VI 5.7 C2 · MAILING LIST</span>
+      </div>
+      <button class="close-btn" type="button" aria-label="Close popup">✕</button>
+    </div>
+
+    <div class="card-body">
+      <h2 id="email-title" class="card-title">Never Miss a Hold</h2>
+      <p class="card-copy">
+        Sign-up below to receive our monthly flyer in your inbox! No spam, just letting you know when someone in your community will be presenting on something rad.
+      </p>
+
+      <form id="email-form" class="card-form">
+        <label class="field">
+          <span class="field-label">Name (optional)</span>
+          <input type="text" name="name" placeholder="Sierra Climber" autocomplete="name" />
+        </label>
+        <label class="field">
+          <span class="field-label">Email address</span>
+          <input type="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+        </label>
+        <button class="primary-btn full-width" type="submit">Join the Mailing List</button>
+      </form>
+
+      <div id="email-success" class="form-success" hidden>
+        <span class="success-icon">✓</span>
+        <div>
+          <strong>You're on the list!</strong>
+          <p>Placeholder confirmation — wire this form to Mailchimp, Formspree, or Google Forms when ready.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4) Floating Card: Idea / Speaker / Trip Report Submission -->
+  <section id="modal-submit" class="floating-card" role="dialog" aria-modal="true" aria-labelledby="submit-title" hidden>
+    <div class="card-header">
+      <div class="card-eyebrow">
+        <span class="eyebrow-dot" style="background: #fb7185;"></span>
+        <span>ZODIAC · VI 5.7 A2 · COMMUNITY</span>
+      </div>
+      <button class="close-btn" type="button" aria-label="Close popup">✕</button>
+    </div>
+
+    <div class="card-body">
+      <h2 id="submit-title" class="card-title">Share Your Reports and Ideas</h2>
+      <p class="card-copy">
+        Did you do something cool this winter? Drop us a line!<br />
+        Do you know someone who would be a fun speaker? Connect us to them!
+      </p>
+
+      <form id="submit-form" class="card-form">
+        <div class="type-toggle" role="radiogroup" aria-label="Submission type">
+          <label class="toggle-chip">
+            <input type="radio" name="category" value="trip-report" checked />
+            <span>Trip Report</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="radio" name="category" value="speaker" />
+            <span>Speaker Pitch</span>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Your Name &amp; Contact</span>
+          <input type="text" name="author" placeholder="Name or email / IG handle" required />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Title / Peak / Speaker</span>
+          <input type="text" name="subject" placeholder="e.g., Mt. Conness West Ridge conditions" required />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Details</span>
+          <textarea name="details" rows="3" placeholder="Conditions, pitch beta, speaker bio, or event idea..." required></textarea>
+        </label>
+
+        <button class="primary-btn full-width" type="submit">Send Submission</button>
+      </form>
+
+      <div id="submit-success" class="form-success" hidden>
+        <span class="success-icon">✓</span>
+        <div>
+          <strong>Submission received!</strong>
+          <p>Placeholder confirmation — ready to connect to Formspree, Netlify Forms, or Google Forms.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="js/elcap.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
