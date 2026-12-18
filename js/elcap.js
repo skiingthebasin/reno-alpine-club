@@ -1,4 +1,5 @@
 const IS_EDIT_MODE = new URLSearchParams(window.location.search).get('edit') === '1';
+const IS_MOBILE_EDIT = new URLSearchParams(window.location.search).get('editmobile') === '1';
 const IS_MOBILE = window.matchMedia('(max-width: 768px)').matches || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
 const STORAGE_KEY = 'rac_elcap_routes_v1';
 
@@ -9,7 +10,7 @@ const STORAGE_KEY = 'rac_elcap_routes_v1';
 const HERO_VIEW = {
   azimuth: 1.078,
   polar: 1.012,
-  radius: 7.6,
+  radius: 6.8,
 };
 
 const ORBIT_BOUNDS = {
@@ -17,8 +18,8 @@ const ORBIT_BOUNDS = {
   maxAzimuth: HERO_VIEW.azimuth + 0.24,
   minPolar: HERO_VIEW.polar - 0.12,
   maxPolar: HERO_VIEW.polar + 0.10,
-  minRadius: 6.2,
-  maxRadius: 8.4,
+  minRadius: 6.8,
+  maxRadius: 6.8,
 };
 
 /**
@@ -187,7 +188,7 @@ function saveWaypoints(routeObjects) {
 function initMobile25D(container, hintEl) {
   hintEl?.classList.add('is-hidden');
   const stage = container.querySelector('.mobile-stage');
-  if (stage) {
+  if (stage && !IS_MOBILE_EDIT) {
     stage.addEventListener('touchmove', (e) => {
       if (!e.touches[0]) return;
       const tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
@@ -195,6 +196,209 @@ function initMobile25D(container, hintEl) {
       stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
     }, { passive: true });
   }
+
+  if (IS_MOBILE_EDIT && stage) {
+    document.body.classList.add('is-mobile-edit');
+    mountMobileRouteEditor(stage);
+  }
+}
+
+function mountMobileRouteEditor(stage) {
+  const routesMeta = [
+    { id: 'email', name: 'Lurking Fear', hex: '#34d399' },
+    { id: 'speaker', name: 'Salathé Wall', hex: '#f59e0b' },
+    { id: 'venmo', name: 'The Nose', hex: '#38bdf8' },
+    { id: 'submit', name: 'Dawn Wall', hex: '#fb7185' },
+  ];
+
+  const state = {};
+  routesMeta.forEach((r) => {
+    const poly = stage.querySelector(`[data-mobile-line="${r.id}"]`);
+    const pin = document.querySelector(`.mobile-only-pin[data-route="${r.id}"]`);
+    const rawPts = (poly?.getAttribute('points') || '').trim();
+    const pts = rawPts
+      ? rawPts.split(/\s+/).map((pair) => pair.split(',').map(Number))
+      : [];
+    state[r.id] = {
+      ...r,
+      poly,
+      pin,
+      points: pts,
+      pinPos: [
+        parseFloat(pin?.style.left || '50'),
+        parseFloat(pin?.style.top || '50'),
+      ],
+    };
+  });
+
+  let selectedId = 'email';
+  let mode = 'line'; // 'line' | 'pin'
+
+  const panel = document.createElement('div');
+  panel.className = 'route-editor';
+  panel.innerHTML = `
+    <div class="editor-title">Mobile Editor (?editmobile=1)</div>
+    <div class="editor-routes"></div>
+    <div class="editor-actions">
+      <button type="button" data-mode="line" class="is-primary">Draw Line</button>
+      <button type="button" data-mode="pin">Move Pin</button>
+    </div>
+    <div class="editor-actions">
+      <button type="button" data-action="undo">Undo</button>
+      <button type="button" data-action="clear">Clear</button>
+      <button type="button" data-action="copy" class="is-primary">Copy JSON</button>
+    </div>
+    <div class="editor-sliders">
+      <label class="slider-row">
+        <span>Pin X: <strong data-x-val>50%</strong></span>
+        <input type="range" min="5" max="95" step="0.5" data-slider="x" />
+      </label>
+      <label class="slider-row">
+        <span>Pin Y: <strong data-y-val>50%</strong></span>
+        <input type="range" min="5" max="95" step="0.5" data-slider="y" />
+      </label>
+    </div>
+    <div class="editor-status">Click on the phone preview to trace the selected route.</div>
+  `;
+  document.body.appendChild(panel);
+
+  const routesWrap = panel.querySelector('.editor-routes');
+  const statusEl = panel.querySelector('.editor-status');
+  const sliderX = panel.querySelector('[data-slider="x"]');
+  const sliderY = panel.querySelector('[data-slider="y"]');
+  const xValEl = panel.querySelector('[data-x-val]');
+  const yValEl = panel.querySelector('[data-y-val]');
+  const countEls = {};
+
+  function syncSliders() {
+    const r = state[selectedId];
+    if (!r) return;
+    sliderX.value = r.pinPos[0];
+    sliderY.value = r.pinPos[1];
+    xValEl.textContent = `${r.pinPos[0]}%`;
+    yValEl.textContent = `${r.pinPos[1]}%`;
+  }
+
+  sliderX.addEventListener('input', () => {
+    const r = state[selectedId];
+    r.pinPos[0] = Number(sliderX.value);
+    syncRoute(r);
+    syncSliders();
+  });
+
+  sliderY.addEventListener('input', () => {
+    const r = state[selectedId];
+    r.pinPos[1] = Number(sliderY.value);
+    syncRoute(r);
+    syncSliders();
+  });
+
+  function syncRoute(r) {
+    if (r.poly) {
+      r.poly.setAttribute(
+        'points',
+        r.points.map(([x, y]) => `${x},${y}`).join(' ')
+      );
+      r.poly.setAttribute('stroke', r.id === selectedId ? r.hex : 'rgba(248, 250, 252, 0.72)');
+    }
+    if (r.pin) {
+      r.pin.style.left = `${r.pinPos[0]}%`;
+      r.pin.style.top = `${r.pinPos[1]}%`;
+    }
+    if (countEls[r.id]) {
+      countEls[r.id].textContent = r.points.length;
+    }
+  }
+
+  routesMeta.forEach((meta) => {
+    const r = state[meta.id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'editor-route-btn' + (meta.id === selectedId ? ' is-selected' : '');
+    btn.style.setProperty('--btn-color', meta.hex);
+    btn.innerHTML = `<span class="editor-dot"></span><span>${meta.name} (<span data-count>${r.points.length}</span>)</span>`;
+    countEls[meta.id] = btn.querySelector('[data-count]');
+    btn.addEventListener('click', () => {
+      selectedId = meta.id;
+      routesWrap.querySelectorAll('.editor-route-btn').forEach((b) => b.classList.remove('is-selected'));
+      btn.classList.add('is-selected');
+      Object.values(state).forEach(syncRoute);
+      syncSliders();
+    });
+    routesWrap.appendChild(btn);
+  });
+
+  panel.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      panel.querySelectorAll('[data-mode]').forEach((b) => b.classList.remove('is-primary'));
+      btn.classList.add('is-primary');
+      statusEl.textContent = mode === 'line'
+        ? `Click on the phone preview to add points to ${state[selectedId].name}.`
+        : `Click on the phone preview to place the ${state[selectedId].name} button.`;
+    });
+  });
+
+  panel.querySelector('[data-action="undo"]').addEventListener('click', () => {
+    const r = state[selectedId];
+    if (r.points.length > 0) {
+      r.points.pop();
+      syncRoute(r);
+    }
+  });
+
+  panel.querySelector('[data-action="clear"]').addEventListener('click', () => {
+    const r = state[selectedId];
+    r.points = [];
+    syncRoute(r);
+    statusEl.textContent = `Cleared ${r.name}. Click on the phone to trace it.`;
+  });
+
+  panel.querySelector('[data-action="copy"]').addEventListener('click', async () => {
+    const payload = {};
+    Object.values(state).forEach((r) => {
+      payload[r.id] = {
+        points: r.points.map(([x, y]) => `${x},${y}`).join(' '),
+        pin: r.pinPos,
+      };
+    });
+    const json = JSON.stringify(payload, null, 2);
+    console.log('RAC Mobile Routes:\n', json);
+    try {
+      await navigator.clipboard.writeText(json);
+      statusEl.textContent = 'Copied mobile JSON! Paste it in chat to bake in.';
+    } catch {
+      statusEl.textContent = 'Logged mobile JSON to browser console.';
+    }
+  });
+
+  // In ?editmobile=1, clicking on the phone preview places line points or moves the pin
+  stage.style.cursor = 'crosshair';
+  stage.addEventListener('click', (e) => {
+    const rect = stage.getBoundingClientRect();
+    // Account for viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"
+    const size = Math.max(rect.width, rect.height);
+    const offsetX = (size - rect.width) / 2;
+    const offsetY = (size - rect.height) / 2;
+    const svgX = Number((((e.clientX - rect.left + offsetX) / size) * 100).toFixed(1));
+    const svgY = Number((((e.clientY - rect.top + offsetY) / size) * 100).toFixed(1));
+
+    const r = state[selectedId];
+    if (mode === 'line') {
+      r.points.push([svgX, svgY]);
+      statusEl.textContent = `Added point #${r.points.length} to ${r.name}.`;
+    } else {
+      const pctX = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
+      const pctY = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
+      r.pinPos = [pctX, pctY];
+      syncSliders();
+      statusEl.textContent = `Moved ${r.name} button to (${pctX}%, ${pctY}%).`;
+    }
+    syncRoute(r);
+  });
+
+  Object.values(state).forEach(syncRoute);
+  syncSliders();
 }
 
 async function initElCapScene() {
@@ -204,10 +408,14 @@ async function initElCapScene() {
   const hintTextEl = document.getElementById('hint-text');
   if (!container || !pinsContainer) return;
 
-  if (IS_MOBILE) {
+  if (IS_MOBILE || IS_MOBILE_EDIT) {
     initMobile25D(container, hintEl);
     return;
   }
+
+  // Remove static mobile fallback stage & pins on desktop so they can never double up
+  container.querySelector('.mobile-stage')?.remove();
+  pinsContainer.querySelectorAll('.mobile-only-pin').forEach((el) => el.remove());
 
   const [THREE, { GLTFLoader }] = await Promise.all([
     import('three'),
@@ -813,10 +1021,9 @@ async function initElCapScene() {
   });
 
   renderer.domElement.addEventListener('wheel', (e) => {
+    if (!IS_EDIT_MODE) return;
     e.preventDefault();
-    const minR = IS_EDIT_MODE ? 4.5 : ORBIT_BOUNDS.minRadius;
-    const maxR = IS_EDIT_MODE ? 16.0 : ORBIT_BOUNDS.maxRadius;
-    targetOrbit.radius = clamp(targetOrbit.radius + e.deltaY * 0.008, minR, maxR);
+    targetOrbit.radius = clamp(targetOrbit.radius + e.deltaY * 0.008, 4.5, 16.0);
     markInteracted();
   }, { passive: false });
 
@@ -835,7 +1042,7 @@ async function initElCapScene() {
       if (target) {
         targetOrbit.azimuth = clamp(target.focusAzimuth, ORBIT_BOUNDS.minAzimuth, ORBIT_BOUNDS.maxAzimuth);
         targetOrbit.polar = clamp(target.focusPolar, ORBIT_BOUNDS.minPolar, ORBIT_BOUNDS.maxPolar);
-        targetOrbit.radius = 7.2;
+        targetOrbit.radius = 6.5;
       }
     },
     clearActive() {
