@@ -175,6 +175,126 @@ function saveWaypoints(routeObjects) {
   }
 }
 
+function initMobile25D(container, pinsContainer, hintEl) {
+  // Zero-WebGL 2.5D mobile view: instant load, never crashes mobile GPUs
+  hintEl?.classList.add('is-hidden');
+
+  const stage = document.createElement('div');
+  stage.className = 'mobile-stage';
+
+  const img = document.createElement('img');
+  img.className = 'mobile-backdrop';
+  img.src = 'assets/el_cap_mobile.jpg';
+  img.alt = 'El Capitan, Yosemite Valley';
+  img.onerror = () => {
+    img.style.display = 'none';
+  };
+  stage.appendChild(img);
+
+  // Subtle touch-drag parallax on mobile
+  let tx = 0;
+  let ty = 0;
+  stage.addEventListener('touchmove', (e) => {
+    if (!e.touches[0]) return;
+    tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
+    ty = ((e.touches[0].clientY / window.innerHeight) - 0.5) * -10;
+    stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
+  }, { passive: true });
+
+  // SVG route lines mapped to the hero El Capitan framing (viewBox 0..100 x 0..100)
+  const mobileRoutes = [
+    {
+      id: 'email',
+      name: 'Lurking Fear',
+      grade: 'VI 5.7 C2',
+      label: 'Email List',
+      hex: '#34d399',
+      points: '34,68 33,56 32,44 33,32 37,20',
+      pin: [34, 42],
+    },
+    {
+      id: 'speaker',
+      name: 'Salathé Wall',
+      grade: 'VI 5.9 C2',
+      label: 'Next Speaker',
+      hex: '#f59e0b',
+      points: '52,72 48,60 46,48 47,34 48,21',
+      pin: [47, 50],
+    },
+    {
+      id: 'venmo',
+      name: 'The Nose',
+      grade: 'VI 5.9 C2',
+      label: 'Donate (Venmo)',
+      hex: '#38bdf8',
+      points: '57,74 56,60 55,46 55,32 54,19',
+      pin: [56, 65],
+    },
+    {
+      id: 'submit',
+      name: 'Zodiac',
+      grade: 'VI 5.7 A2',
+      label: 'Submit Report',
+      hex: '#fb7185',
+      points: '76,56 77,47 76,38 77,30 76,22',
+      pin: [77, 40],
+    },
+  ];
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  svg.className = 'mobile-routes-svg';
+
+  mobileRoutes.forEach((r) => {
+    const line = document.createElementNS(svgNS, 'polyline');
+    line.setAttribute('points', r.points);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
+    line.setAttribute('stroke-width', '0.45');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(line);
+
+    const pinEl = document.createElement('button');
+    pinEl.type = 'button';
+    pinEl.className = 'route-pin';
+    pinEl.dataset.route = r.id;
+    pinEl.style.setProperty('--pin-color', r.hex);
+    pinEl.style.left = `${r.pin[0]}%`;
+    pinEl.style.top = `${r.pin[1]}%`;
+    pinEl.innerHTML = `
+      <span class="pin-beacon"></span>
+      <span class="pin-meta">
+        <span class="pin-title">${r.label}</span>
+        <span class="pin-grade">${r.name} · ${r.grade}</span>
+      </span>
+    `;
+    pinEl.addEventListener('click', () => {
+      line.setAttribute('stroke', r.hex);
+      line.setAttribute('stroke-width', '0.7');
+      window.dispatchEvent(new CustomEvent('rac:open-route', { detail: { routeId: r.id } }));
+    });
+    pinsContainer.appendChild(pinEl);
+  });
+
+  stage.appendChild(svg);
+  container.appendChild(stage);
+
+  window.ElCapScene = {
+    focusRoute() {},
+    clearActive() {
+      svg.querySelectorAll('polyline').forEach((l) => {
+        l.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
+        l.setAttribute('stroke-width', '0.45');
+      });
+    },
+    resetView() {},
+  };
+  window.ConnessScene = window.ElCapScene;
+}
+
 function initElCapScene() {
   const container = document.getElementById('scene-container');
   const pinsContainer = document.getElementById('route-pins');
@@ -182,56 +302,28 @@ function initElCapScene() {
   const hintTextEl = document.getElementById('hint-text');
   if (!container || !pinsContainer) return;
 
+  if (IS_MOBILE) {
+    initMobile25D(container, pinsContainer, hintEl);
+    return;
+  }
+
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x182538, 0.012);
 
   const aspect = window.innerWidth / window.innerHeight;
   const camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 52 : 40, aspect, 0.1, 150);
 
-  let renderer;
-  const rendererConfigs = [
-    {
-      antialias: !IS_MOBILE,
-      alpha: true,
-      powerPreference: IS_MOBILE ? 'default' : 'high-performance',
-    },
-    {
-      antialias: false,
-      alpha: false,
-      powerPreference: 'default',
-    },
-  ];
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: IS_EDIT_MODE,
+  });
 
-  for (const cfg of rendererConfigs) {
-    try {
-      renderer = new THREE.WebGLRenderer(cfg);
-      break;
-    } catch {
-      renderer = null;
-    }
-  }
-
-  if (!renderer) {
-    const fallbackCanvas = document.createElement('canvas');
-    const gl = fallbackCanvas.getContext('webgl2') ||
-      fallbackCanvas.getContext('webgl') ||
-      fallbackCanvas.getContext('experimental-webgl');
-    if (gl) {
-      renderer = new THREE.WebGLRenderer({ canvas: fallbackCanvas, context: gl, antialias: false });
-    }
-  }
-
-  if (!renderer) {
-    if (hintTextEl) {
-      hintTextEl.textContent = 'WebGL unavailable on this browser — try closing other tabs or restarting Chrome.';
-    }
-    return;
-  }
-
-  renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = IS_MOBILE ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = IS_MOBILE ? 1.0 : 1.28;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.28;
   container.appendChild(renderer.domElement);
 
   // Sunny Yosemite Valley Lighting (complements baked photogrammetry texture)
@@ -529,6 +621,9 @@ function initElCapScene() {
         <button type="button" data-action="clear">Clear</button>
         <button type="button" data-action="copy" class="is-primary">Copy JSON</button>
       </div>
+      <div class="editor-actions">
+        <button type="button" data-action="snapshot">Save Mobile JPG</button>
+      </div>
       <div class="editor-status">Click along El Cap to place points from bottom to top.</div>
     `;
     document.body.appendChild(panel);
@@ -571,6 +666,23 @@ function initElCapScene() {
         editorCountEls[r.id].textContent = '0';
         editorStatusEl.textContent = `Cleared ${r.name}. Click on the wall to trace it.`;
       }
+    });
+
+    panel.querySelector('[data-action="snapshot"]').addEventListener('click', () => {
+      // Hide routes for 1 frame, render clean El Capitan, and download el_cap_mobile.jpg
+      routeObjects.forEach((r) => {
+        if (r.visualGroup) r.visualGroup.visible = false;
+      });
+      renderer.render(scene, camera);
+      const dataUrl = renderer.domElement.toDataURL('image/jpeg', 0.9);
+      routeObjects.forEach((r) => {
+        if (r.visualGroup) r.visualGroup.visible = true;
+      });
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'el_cap_mobile.jpg';
+      a.click();
+      editorStatusEl.textContent = 'Downloaded el_cap_mobile.jpg! Drop it into assets/.';
     });
 
     panel.querySelector('[data-action="copy"]').addEventListener('click', async () => {

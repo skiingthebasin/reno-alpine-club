@@ -54,6 +54,32 @@ body {
   height: 100%;
 }
 
+/* Zero-WebGL 2.5D Mobile Stage */
+.mobile-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.04);
+  transition: transform 0.25s ease-out;
+}
+
+.mobile-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.mobile-routes-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Subtle atmospheric vignette */
 .vignette {
   position: fixed;
