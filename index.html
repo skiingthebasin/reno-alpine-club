@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Triodion&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -25,8 +25,18 @@
   </script>
 </head>
 <body>
-  <!-- Full-viewport 3D Granite Relief Canvas -->
-  <div id="scene-container" aria-label="Interactive 3D El Capitan granite relief"></div>
+  <!-- Full-viewport 3D Granite Relief Canvas (Desktop) / 2.5D Stage (Mobile) -->
+  <div id="scene-container" aria-label="Interactive El Capitan">
+    <div class="mobile-stage" aria-hidden="false">
+      <img class="mobile-backdrop" src="assets/el_cap_mobile.jpg?v=8" alt="El Capitan, Yosemite Valley" />
+      <svg class="mobile-routes-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+        <polyline data-mobile-line="email" points="35,66 34,54 34,42 35,30 37,19" fill="none" stroke="rgba(248, 250, 252, 0.72)" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline data-mobile-line="speaker" points="46,74 44,61 42,48 42,35 43,22" fill="none" stroke="rgba(248, 250, 252, 0.72)" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline data-mobile-line="venmo" points="53,75 51,62 50,48 51,34 52,20" fill="none" stroke="rgba(248, 250, 252, 0.72)" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline data-mobile-line="submit" points="70,68 65,56 61,44 60,32 59,20" fill="none" stroke="rgba(248, 250, 252, 0.72)" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+  </div>
 
   <!-- Atmospheric vignette & subtle grain -->
   <div class="vignette" aria-hidden="true"></div>
@@ -34,8 +44,37 @@
   <!-- Floating Brand Title (Bottom Left) -->
   <h1 class="brand-title">Reno<br />Alpine<br />Club</h1>
 
-  <!-- 3D-Projected Route Waypoint Pins (populated/positioned by JS) -->
-  <div id="route-pins" class="route-pins" aria-label="Climbing route links"></div>
+  <!-- 3D-Projected Route Waypoint Pins (populated by JS on desktop; static fallback for mobile) -->
+  <div id="route-pins" class="route-pins" aria-label="Climbing route links">
+    <button type="button" class="route-pin mobile-only-pin" data-route="email" style="--pin-color: #34d399; left: 34%; top: 41%;">
+      <span class="pin-beacon"></span>
+      <span class="pin-meta">
+        <span class="pin-title">Email List</span>
+        <span class="pin-grade">Lurking Fear · VI 5.7 C2</span>
+      </span>
+    </button>
+    <button type="button" class="route-pin mobile-only-pin" data-route="speaker" style="--pin-color: #f59e0b; left: 44%; top: 53%;">
+      <span class="pin-beacon"></span>
+      <span class="pin-meta">
+        <span class="pin-title">Next Speaker</span>
+        <span class="pin-grade">Salathé Wall · VI 5.9 C2</span>
+      </span>
+    </button>
+    <button type="button" class="route-pin mobile-only-pin" data-route="venmo" style="--pin-color: #38bdf8; left: 52%; top: 68%;">
+      <span class="pin-beacon"></span>
+      <span class="pin-meta">
+        <span class="pin-title">Donate (Venmo)</span>
+        <span class="pin-grade">The Nose · VI 5.9 C2</span>
+      </span>
+    </button>
+    <button type="button" class="route-pin mobile-only-pin" data-route="submit" style="--pin-color: #fb7185; left: 63%; top: 43%;">
+      <span class="pin-beacon"></span>
+      <span class="pin-meta">
+        <span class="pin-title">Submit Report</span>
+        <span class="pin-grade">Dawn Wall · VI 5.14d</span>
+      </span>
+    </button>
+  </div>
 
   <!-- Subtle Interaction Hint -->
   <div id="interaction-hint" class="interaction-hint">
@@ -235,7 +274,7 @@
     </div>
   </section>
 
-  <script type="module" src="js/elcap.js?v=7"></script>
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/elcap.js?v=8"></script>
+  <script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

@@ -7,8 +7,8 @@ const STORAGE_KEY = 'rac_elcap_routes_v1';
  * and tight orbit/tilt bounds so the 3D view stays curated.
  */
 const HERO_VIEW = {
-  azimuth: 0.62,
-  polar: 1.09,
+  azimuth: 1.078,
+  polar: 1.012,
   radius: 7.6,
 };
 
@@ -113,30 +113,42 @@ const ROUTES = [
   },
   {
     id: 'submit',
-    name: 'Zodiac',
-    grade: 'VI 5.7 A2',
+    name: 'Dawn Wall',
+    grade: 'VI 5.14d',
     label: 'Submit Report',
     color: 0xfb7185,
     hex: '#fb7185',
-    focusAzimuth: HERO_VIEW.azimuth + 0.22,
+    focusAzimuth: HERO_VIEW.azimuth + 0.16,
     focusPolar: HERO_VIEW.polar - 0.02,
     pinFraction: 0.52,
     worldWaypoints: [
-      [1.955, 4.994, -1.715],
-      [1.972, 5.101, -1.73],
-      [2.049, 5.216, -1.781],
-      [2.044, 5.338, -1.774],
-      [1.976, 5.403, -1.716],
-      [1.935, 5.449, -1.671],
-      [1.933, 5.538, -1.67],
-      [1.919, 5.635, -1.645],
-      [1.905, 5.72, -1.6],
-      [1.926, 5.857, -1.606],
-      [1.977, 5.94, -1.653],
-      [1.967, 6.095, -1.61],
-      [1.949, 6.215, -1.56],
-      [1.938, 6.283, -1.544],
-      [1.938, 6.409, -1.546],
+      [1.598, 4.402, 0.125],
+      [1.514, 4.552, 0.094],
+      [1.467, 4.674, 0.06],
+      [1.418, 5, 0.072],
+      [1.389, 5.122, 0.018],
+      [1.368, 5.19, -0.09],
+      [1.36, 5.316, -0.158],
+      [1.357, 5.423, -0.191],
+      [1.356, 5.541, -0.22],
+      [1.35, 5.625, -0.152],
+      [1.353, 5.662, -0.046],
+      [1.361, 5.657, 0.048],
+      [1.343, 6.055, 0.105],
+      [1.339, 6.093, 0.011],
+      [1.329, 6.346, -0.045],
+      [1.331, 6.48, -0.122],
+      [1.331, 6.524, -0.137],
+      [1.33, 6.583, -0.144],
+      [1.329, 6.659, -0.141],
+      [1.326, 6.707, -0.131],
+      [1.328, 6.767, -0.13],
+      [1.325, 6.798, -0.168],
+      [1.321, 6.851, -0.193],
+      [1.324, 6.877, -0.248],
+      [1.32, 6.931, -0.246],
+      [1.314, 6.974, -0.28],
+      [1.31, 7.019, -0.265],
     ],
   },
 ];
@@ -172,12 +184,30 @@ function saveWaypoints(routeObjects) {
   }
 }
 
+function initMobile25D(container, hintEl) {
+  hintEl?.classList.add('is-hidden');
+  const stage = container.querySelector('.mobile-stage');
+  if (stage) {
+    stage.addEventListener('touchmove', (e) => {
+      if (!e.touches[0]) return;
+      const tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
+      const ty = ((e.touches[0].clientY / window.innerHeight) - 0.5) * -10;
+      stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
+    }, { passive: true });
+  }
+}
+
 async function initElCapScene() {
   const container = document.getElementById('scene-container');
   const pinsContainer = document.getElementById('route-pins');
   const hintEl = document.getElementById('interaction-hint');
   const hintTextEl = document.getElementById('hint-text');
   if (!container || !pinsContainer) return;
+
+  if (IS_MOBILE) {
+    initMobile25D(container, hintEl);
+    return;
+  }
 
   const [THREE, { GLTFLoader }] = await Promise.all([
     import('three'),
@@ -563,31 +593,35 @@ async function initElCapScene() {
     });
 
     panel.querySelector('[data-action="copy"]').addEventListener('click', async () => {
-      const payload = {};
+      const payload = {
+        heroView: {
+          azimuth: Number(targetOrbit.azimuth.toFixed(3)),
+          polar: Number(targetOrbit.polar.toFixed(3)),
+          radius: Number(targetOrbit.radius.toFixed(2)),
+        },
+        routes: {},
+      };
       routeObjects.forEach((r) => {
-        payload[r.id] = r.worldPoints.map((p) => [
+        payload.routes[r.id] = r.worldPoints.map((p) => [
           Number(p.x.toFixed(3)),
           Number(p.y.toFixed(3)),
           Number(p.z.toFixed(3)),
         ]);
       });
       const json = JSON.stringify(payload, null, 2);
-      console.log('RAC Route Coordinates:\n', json);
+      console.log('RAC View & Route Coordinates:\n', json);
       try {
         await navigator.clipboard.writeText(json);
-        editorStatusEl.textContent = 'Copied route JSON! Paste it in chat to bake into code.';
+        editorStatusEl.textContent = 'Copied view & route JSON! Paste it in chat to bake into code.';
       } catch {
-        editorStatusEl.textContent = 'Logged route JSON to browser console.';
+        editorStatusEl.textContent = 'Logged view & route JSON to browser console.';
       }
     });
   }
 
-  // Load 1K el_capitan.glb on mobile (2.8 MB) and 4K el_cap.glb on desktop (8.3 MB)
   const gltfLoader = new GLTFLoader();
-  const modelUrl = IS_MOBILE ? 'assets/el_capitan.glb' : 'assets/el_cap.glb';
-
   gltfLoader.load(
-    modelUrl,
+    'assets/el_cap.glb',
     (gltf) => {
       const model = gltf.scene;
       elCapModel = model;
@@ -739,16 +773,22 @@ async function initElCapScene() {
       const dy = e.clientY - lastPointer.y;
       lastPointer = { x: e.clientX, y: e.clientY };
 
-      targetOrbit.azimuth = clamp(
-        targetOrbit.azimuth - dx * 0.004,
-        ORBIT_BOUNDS.minAzimuth,
-        ORBIT_BOUNDS.maxAzimuth
-      );
-      targetOrbit.polar = clamp(
-        targetOrbit.polar - dy * 0.0035,
-        ORBIT_BOUNDS.minPolar,
-        ORBIT_BOUNDS.maxPolar
-      );
+      if (IS_EDIT_MODE) {
+        // Unrestricted orbit in edit mode so you can frame any angle
+        targetOrbit.azimuth -= dx * 0.0045;
+        targetOrbit.polar = clamp(targetOrbit.polar - dy * 0.004, 0.35, 1.45);
+      } else {
+        targetOrbit.azimuth = clamp(
+          targetOrbit.azimuth - dx * 0.004,
+          ORBIT_BOUNDS.minAzimuth,
+          ORBIT_BOUNDS.maxAzimuth
+        );
+        targetOrbit.polar = clamp(
+          targetOrbit.polar - dy * 0.0035,
+          ORBIT_BOUNDS.minPolar,
+          ORBIT_BOUNDS.maxPolar
+        );
+      }
       markInteracted();
     } else if (e.target === renderer.domElement) {
       setHoveredRoute(pickRoute(e.clientX, e.clientY));
@@ -774,11 +814,9 @@ async function initElCapScene() {
 
   renderer.domElement.addEventListener('wheel', (e) => {
     e.preventDefault();
-    targetOrbit.radius = clamp(
-      targetOrbit.radius + e.deltaY * 0.008,
-      ORBIT_BOUNDS.minRadius,
-      ORBIT_BOUNDS.maxRadius
-    );
+    const minR = IS_EDIT_MODE ? 4.5 : ORBIT_BOUNDS.minRadius;
+    const maxR = IS_EDIT_MODE ? 16.0 : ORBIT_BOUNDS.maxRadius;
+    targetOrbit.radius = clamp(targetOrbit.radius + e.deltaY * 0.008, minR, maxR);
     markInteracted();
   }, { passive: false });
 
@@ -832,8 +870,10 @@ async function initElCapScene() {
     mouseTilt.x += (mouseTilt.targetX - mouseTilt.x) * 0.06;
     mouseTilt.y += (mouseTilt.targetY - mouseTilt.y) * 0.06;
 
-    const az = currentOrbit.azimuth + mouseTilt.x;
-    const pol = clamp(currentOrbit.polar + mouseTilt.y, ORBIT_BOUNDS.minPolar - 0.05, ORBIT_BOUNDS.maxPolar + 0.05);
+    const az = currentOrbit.azimuth + (IS_EDIT_MODE ? 0 : mouseTilt.x);
+    const pol = IS_EDIT_MODE
+      ? currentOrbit.polar
+      : clamp(currentOrbit.polar + mouseTilt.y, ORBIT_BOUNDS.minPolar - 0.05, ORBIT_BOUNDS.maxPolar + 0.05);
     const rad = currentOrbit.radius;
 
     camera.position.x = rad * Math.sin(pol) * Math.sin(az);
