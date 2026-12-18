@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const IS_EDIT_MODE = new URLSearchParams(window.location.search).get('edit') === '1';
+const IS_MOBILE = window.matchMedia('(max-width: 768px)').matches || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
 const STORAGE_KEY = 'rac_elcap_routes_v1';
 
 /**
@@ -185,10 +185,15 @@ function initElCapScene() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x182538, 0.012);
 
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 150);
+  const aspect = window.innerWidth / window.innerHeight;
+  const camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 52 : 40, aspect, 0.1, 150);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !IS_MOBILE,
+    alpha: true,
+    powerPreference: IS_MOBILE ? 'default' : 'high-performance',
+  });
+  renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
@@ -209,21 +214,23 @@ function initElCapScene() {
   fillLight.position.set(14, 10, 12);
   scene.add(fillLight);
 
-  // Subtle stars in upper twilight sky
-  const starCount = 360;
-  const starPositions = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.42;
-    const r = 48 + Math.random() * 14;
-    starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    starPositions[i * 3 + 1] = r * Math.cos(phi) + 5;
-    starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  // Subtle stars in upper twilight sky (desktop only to keep mobile light)
+  if (!IS_MOBILE) {
+    const starCount = 360;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.42;
+      const r = 48 + Math.random() * 14;
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi) + 5;
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.13, transparent: true, opacity: 0.5 });
+    scene.add(new THREE.Points(starGeo, starMat));
   }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.13, transparent: true, opacity: 0.5 });
-  scene.add(new THREE.Points(starGeo, starMat));
 
   const routeObjects = [];
   const clickableMeshes = [];
@@ -359,8 +366,8 @@ function initElCapScene() {
     const ringRadiusX = finalSize.x * 0.48;
     const ringRadiusZ = finalSize.z * 0.48;
 
-    // Denser, lower, flatter valley-floor mist banks
-    const count = 42;
+    // Denser, lower, flatter valley-floor mist banks (fewer on mobile)
+    const count = IS_MOBILE ? 14 : 42;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
       const radialScale = 0.68 + Math.random() * 0.42;
@@ -551,14 +558,12 @@ function initElCapScene() {
     });
   }
 
-  // Load assets/el_cap.glb
+  // Load mobile 1K model (2.38 MB) on mobile, 4K model (8.3 MB) on desktop
   const gltfLoader = new GLTFLoader();
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
-  gltfLoader.setDRACOLoader(dracoLoader);
+  const modelUrl = IS_MOBILE ? 'assets/el_cap_mobile.glb' : 'assets/el_cap.glb';
 
   gltfLoader.load(
-    'assets/el_cap.glb',
+    modelUrl,
     (gltf) => {
       const model = gltf.scene;
       elCapModel = model;
@@ -747,7 +752,9 @@ function initElCapScene() {
   }, { passive: false });
 
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const nextAspect = window.innerWidth / window.innerHeight;
+    camera.fov = nextAspect < 0.85 ? 52 : 40;
+    camera.aspect = nextAspect;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
