@@ -54,13 +54,29 @@ body {
   height: 100%;
 }
 
-/* Zero-WebGL 2.5D Mobile Stage */
-.mobile-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform: scale(1.04);
-  transition: transform 0.25s ease-out;
+/* Zero-WebGL 2.5D Mobile Stage (hidden on desktop, instant on mobile) */
+.mobile-stage,
+.mobile-only-pin {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-stage {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform: scale(1.04);
+    transition: transform 0.25s ease-out;
+  }
+
+  .mobile-only-pin {
+    display: inline-flex;
+  }
+
+  .interaction-hint {
+    display: none;
+  }
 }
 
 .mobile-backdrop {

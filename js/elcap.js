@@ -172,127 +172,18 @@ function saveWaypoints(routeObjects) {
   }
 }
 
-function initMobile25D(container, pinsContainer, hintEl) {
-  // Zero-WebGL 2.5D mobile view: instant load, never crashes mobile GPUs
+function initMobile25D(container, hintEl) {
+  // Mobile stage & pins are already rendered in pure HTML/CSS; just add subtle touch parallax
   hintEl?.classList.add('is-hidden');
-
-  const stage = document.createElement('div');
-  stage.className = 'mobile-stage';
-  stage.style.position = 'relative';
-  stage.style.width = '100%';
-  stage.style.height = '100%';
-
-  const img = document.createElement('img');
-  img.className = 'mobile-backdrop';
-  img.src = 'assets/el_cap_mobile.jpg?v=4';
-  img.alt = 'El Capitan, Yosemite Valley';
-  img.onerror = () => {
-    img.style.display = 'none';
-  };
-  stage.appendChild(img);
-
-  // Subtle touch-drag parallax on mobile
-  let tx = 0;
-  let ty = 0;
-  stage.addEventListener('touchmove', (e) => {
-    if (!e.touches[0]) return;
-    tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
-    ty = ((e.touches[0].clientY / window.innerHeight) - 0.5) * -10;
-    stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
-  }, { passive: true });
-
-  // SVG route lines mapped to the hero El Capitan framing (viewBox 0..100 x 0..100)
-  const mobileRoutes = [
-    {
-      id: 'email',
-      name: 'Lurking Fear',
-      grade: 'VI 5.7 C2',
-      label: 'Email List',
-      hex: '#34d399',
-      points: '34,68 33,56 32,44 33,32 37,20',
-      pin: [34, 42],
-    },
-    {
-      id: 'speaker',
-      name: 'Salathé Wall',
-      grade: 'VI 5.9 C2',
-      label: 'Next Speaker',
-      hex: '#f59e0b',
-      points: '52,72 48,60 46,48 47,34 48,21',
-      pin: [47, 50],
-    },
-    {
-      id: 'venmo',
-      name: 'The Nose',
-      grade: 'VI 5.9 C2',
-      label: 'Donate (Venmo)',
-      hex: '#38bdf8',
-      points: '57,74 56,60 55,46 55,32 54,19',
-      pin: [56, 65],
-    },
-    {
-      id: 'submit',
-      name: 'Zodiac',
-      grade: 'VI 5.7 A2',
-      label: 'Submit Report',
-      hex: '#fb7185',
-      points: '76,56 77,47 76,38 77,30 76,22',
-      pin: [77, 40],
-    },
-  ];
-
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 100');
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  svg.className = 'mobile-routes-svg';
-
-  mobileRoutes.forEach((r) => {
-    const line = document.createElementNS(svgNS, 'polyline');
-    line.setAttribute('points', r.points);
-    line.setAttribute('fill', 'none');
-    line.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
-    line.setAttribute('stroke-width', '0.45');
-    line.setAttribute('stroke-linecap', 'round');
-    line.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(line);
-
-    const pinEl = document.createElement('button');
-    pinEl.type = 'button';
-    pinEl.className = 'route-pin';
-    pinEl.dataset.route = r.id;
-    pinEl.style.setProperty('--pin-color', r.hex);
-    pinEl.style.left = `${r.pin[0]}%`;
-    pinEl.style.top = `${r.pin[1]}%`;
-    pinEl.innerHTML = `
-      <span class="pin-beacon"></span>
-      <span class="pin-meta">
-        <span class="pin-title">${r.label}</span>
-        <span class="pin-grade">${r.name} · ${r.grade}</span>
-      </span>
-    `;
-    pinEl.addEventListener('click', () => {
-      line.setAttribute('stroke', r.hex);
-      line.setAttribute('stroke-width', '0.7');
-      window.dispatchEvent(new CustomEvent('rac:open-route', { detail: { routeId: r.id } }));
-    });
-    pinsContainer.appendChild(pinEl);
-  });
-
-  stage.appendChild(svg);
-  container.appendChild(stage);
-
-  window.ElCapScene = {
-    focusRoute() {},
-    clearActive() {
-      svg.querySelectorAll('polyline').forEach((l) => {
-        l.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
-        l.setAttribute('stroke-width', '0.45');
-      });
-    },
-    resetView() {},
-  };
-  window.ConnessScene = window.ElCapScene;
+  const stage = container.querySelector('.mobile-stage');
+  if (stage) {
+    stage.addEventListener('touchmove', (e) => {
+      if (!e.touches[0]) return;
+      const tx = ((e.touches[0].clientX / window.innerWidth) - 0.5) * -14;
+      const ty = ((e.touches[0].clientY / window.innerHeight) - 0.5) * -10;
+      stage.style.transform = `scale(1.06) translate3d(${tx}px, ${ty}px, 0)`;
+    }, { passive: true });
+  }
 }
 
 async function initElCapScene() {
@@ -303,7 +194,7 @@ async function initElCapScene() {
   if (!container || !pinsContainer) return;
 
   if (IS_MOBILE) {
-    initMobile25D(container, pinsContainer, hintEl);
+    initMobile25D(container, hintEl);
     return;
   }
 

@@ -43,6 +43,13 @@ function openRouteModal(routeId) {
   window.ConnessScene?.focusRoute(routeId);
 }
 
+// Mobile static route pins
+document.querySelectorAll('.mobile-only-pin').forEach((pin) => {
+  pin.addEventListener('click', () => {
+    openRouteModal(pin.dataset.route);
+  });
+});
+
 // Listen for 3D route clicks / pin clicks
 window.addEventListener('rac:open-route', (e) => {
   openRouteModal(e.detail?.routeId);
