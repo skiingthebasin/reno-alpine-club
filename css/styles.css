@@ -885,8 +885,10 @@ body.is-mobile-edit .interaction-hint {
 
 @media (max-width: 640px) {
   .brand-title {
-    bottom: 24px;
-    left: 22px;
+    bottom: 48px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
     font-size: 1.35rem;
   }
 
