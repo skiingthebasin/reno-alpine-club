@@ -125,11 +125,11 @@ body {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 11px 6px 8px;
+  gap: 10px;
+  padding: 9px 15px 9px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(10, 16, 28, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(10, 16, 28, 0.8);
   backdrop-filter: blur(10px);
   color: #f8fafc;
   cursor: pointer;
@@ -146,8 +146,8 @@ body {
 
 .pin-beacon {
   position: relative;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--pin-color, #f59e0b);
   box-shadow: 0 0 10px var(--pin-color, #f59e0b);
@@ -183,7 +183,7 @@ body {
 }
 
 .pin-title {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -191,7 +191,7 @@ body {
 
 .pin-grade {
   font-family: var(--font-mono);
-  font-size: 0.63rem;
+  font-size: 0.74rem;
   color: var(--text-secondary);
   white-space: nowrap;
 }

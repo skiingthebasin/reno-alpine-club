@@ -7,7 +7,7 @@ const STORAGE_KEY = 'rac_elcap_routes_v1';
  * and tight orbit/tilt bounds so the 3D view stays curated.
  */
 const HERO_VIEW = {
-  azimuth: 0.48,
+  azimuth: 0.62,
   polar: 1.09,
   radius: 7.6,
 };
@@ -66,7 +66,7 @@ const ROUTES = [
     hex: '#38bdf8',
     focusAzimuth: HERO_VIEW.azimuth - 0.04,
     focusPolar: HERO_VIEW.polar + 0.02,
-    pinFraction: 0.26,
+    pinFraction: 0.21,
     worldWaypoints: [
       [1.452, 4.184, 0.85],
       [1.403, 4.351, 0.721],
