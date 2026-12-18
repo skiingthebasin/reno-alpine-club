@@ -195,8 +195,8 @@ function initElCapScene() {
   });
   renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMapping = IS_MOBILE ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = IS_MOBILE ? 1.0 : 1.28;
   container.appendChild(renderer.domElement);
 
   // Sunny Yosemite Valley Lighting (complements baked photogrammetry texture)
@@ -594,41 +594,45 @@ function initElCapScene() {
         if (child.isMesh && child.material) {
           child.material.roughness = Math.min(1, Math.max(0.75, child.material.roughness ?? 0.88));
           child.material.metalness = 0.02;
-          child.material.transparent = true;
-          // Softly feather the outer perimeter of the 3D tile into the background
-          child.material.onBeforeCompile = (shader) => {
-            shader.uniforms.uHalfSpan = { value: new THREE.Vector2(halfX, halfZ) };
-            shader.vertexShader = shader.vertexShader
-              .replace(
-                '#include <common>',
-                '#include <common>\nvarying vec3 vWorldPosEdge;'
-              )
-              .replace(
-                '#include <worldpos_vertex>',
-                '#include <worldpos_vertex>\nvWorldPosEdge = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-              );
-            shader.fragmentShader = shader.fragmentShader
-              .replace(
-                '#include <common>',
-                '#include <common>\nuniform vec2 uHalfSpan;\nvarying vec3 vWorldPosEdge;'
-              )
-              .replace(
-                '#include <dithering_fragment>',
-                `#include <dithering_fragment>
-                float nx = abs(vWorldPosEdge.x) / max(0.001, uHalfSpan.x);
-                float nz = abs(vWorldPosEdge.z) / max(0.001, uHalfSpan.y);
-                float edgeDist = max(nx, nz);
-                float radialDist = length(vec2(nx, nz)) * 0.86;
-                float edgeAlpha = smoothstep(0.98, 0.72, max(edgeDist, radialDist));
-                gl_FragColor.a *= edgeAlpha;`
-              );
-          };
-          child.material.needsUpdate = true;
+          if (!IS_MOBILE) {
+            child.material.transparent = true;
+            // Softly feather the outer perimeter of the 3D tile into the background
+            child.material.onBeforeCompile = (shader) => {
+              shader.uniforms.uHalfSpan = { value: new THREE.Vector2(halfX, halfZ) };
+              shader.vertexShader = shader.vertexShader
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nvarying vec3 vWorldPosEdge;'
+                )
+                .replace(
+                  '#include <worldpos_vertex>',
+                  '#include <worldpos_vertex>\nvWorldPosEdge = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                );
+              shader.fragmentShader = shader.fragmentShader
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nuniform vec2 uHalfSpan;\nvarying vec3 vWorldPosEdge;'
+                )
+                .replace(
+                  '#include <dithering_fragment>',
+                  `#include <dithering_fragment>
+                  float nx = abs(vWorldPosEdge.x) / max(0.001, uHalfSpan.x);
+                  float nz = abs(vWorldPosEdge.z) / max(0.001, uHalfSpan.y);
+                  float edgeDist = max(nx, nz);
+                  float radialDist = length(vec2(nx, nz)) * 0.86;
+                  float edgeAlpha = smoothstep(0.98, 0.72, max(edgeDist, radialDist));
+                  gl_FragColor.a *= edgeAlpha;`
+                );
+            };
+            child.material.needsUpdate = true;
+          }
         }
       });
 
       scene.add(model);
-      addValleyMist(finalBox, finalSize);
+      if (!IS_MOBILE) {
+        addValleyMist(finalBox, finalSize);
+      }
       buildRoutesOnModel(model);
 
       if (IS_EDIT_MODE && hintTextEl) {
